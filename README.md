@@ -234,7 +234,7 @@ server = "aib"
 tools = ["stats", "nodes", "node", "neighbors", "impact", "audit", "spof", "cycles", "orphans", "certs_expiring", "drift"]
 ```
 
-Once your hib release can start MCP servers itself (stdio, inside an OS sandbox with no network, nothing writable and `HOME=/nonexistent`), no server needs to be running:
+With hib 0.6.0 or later, hib can start the MCP server itself (stdio, inside an OS sandbox with no network, nothing writable and `HOME=/nonexistent`), no server needs to be running:
 
 ```toml
 [mcp.aib]
