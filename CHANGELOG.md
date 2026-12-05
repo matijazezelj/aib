@@ -2,14 +2,26 @@
 
 All notable changes to AIB are documented here. See [GitHub Releases](https://github.com/matijazezelj/aib/releases) for download links.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-05
 
 ### Added
 - `aib mcp`: a read-only MCP server over the asset graph, on stdio or streamable HTTP (`--http`, bearer token), with tools `stats`, `nodes`, `node`, `neighbors`, `impact`, `audit`, `spof`, `cycles`, `orphans`, `certs_expiring`, `drift`. It opens the database read-only for each call and needs nothing writable, so it runs in a sandbox (e.g. as a hib trusted MCP server).
 - `aib advise`: asks an OpenAI-compatible endpoint (by default hib's local router) for prioritised recommendations from a summary of the graph. Node metadata is never sent; `--dry-run` shows the payload.
 
+### Fixed
+- **Config typos fail loudly.** Unknown keys are rejected with the offending key named (e.g. `docker_compose:` instead of `compose:` used to scan nothing and report success). A scan that finds no assets, or a startup scan with no sources configured, now logs a warning.
+- **Docker Compose:** long-form `ports` / `volumes` (as `docker compose config` emits them) parse; top-level `include:` is followed (confined to the scanned directory, depth-limited, cycle-safe); the implicit `default` network and other referenced-but-undeclared networks get a node instead of failing the whole scan with a foreign-key error.
+- `make demo` binds the unauthenticated demo to `127.0.0.1:8080` instead of every interface, and the startup URL is printed correctly for bare ports, explicit hosts and wildcard addresses.
+- The web UI hides **Scan Now** when the server is read-only (the trigger always failed there), and a failed trigger now says so.
+- Online provider icons are centred inside their nodes.
+
 ### Changed
 - `make build` builds with `CGO_ENABLED=0`, giving a static binary.
+- Dependabot waits 14 days after a release before proposing it.
+- Dependencies: modernc.org/sqlite 1.60.1, neo4j-go-driver 5.28.6, golang.org/x/time 0.16.0, go.yaml.in/yaml/v3 3.0.5; GitHub Actions checkout, setup-go and upload-artifact v7.
+
+### Upgrade notes
+- A config file with unknown or misspelled keys that loaded silently before now fails at startup with the key named. Fix the key (see `configs/aib.yaml.example`).
 
 ## [1.5.0] - 2026-07-28
 
