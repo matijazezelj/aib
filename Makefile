@@ -6,7 +6,7 @@ GOFLAGS := -trimpath
 .PHONY: build run demo test test-verbose clean fmt lint docker
 
 build:
-	go build $(GOFLAGS) $(LDFLAGS) -o bin/$(BINARY) ./cmd/aib
+	CGO_ENABLED=0 go build $(GOFLAGS) $(LDFLAGS) -o bin/$(BINARY) ./cmd/aib
 
 run: build
 	./bin/$(BINARY)

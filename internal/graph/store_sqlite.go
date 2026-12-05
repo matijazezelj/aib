@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,6 +80,46 @@ func NewSQLiteStore(dbPath string) (*SQLiteStore, error) {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
 
+	return &SQLiteStore{db: db}, nil
+}
+
+// OpenSQLiteStoreReadOnly opens an existing database for reading only: no
+// directory creation, no schema migration, no journal-mode change, and SQLite
+// refuses writes. Use it where nothing may be written (e.g. a sandboxed MCP server).
+func OpenSQLiteStoreReadOnly(ctx context.Context, dbPath string) (*SQLiteStore, error) {
+	abs, err := filepath.Abs(dbPath)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return nil, fmt.Errorf("database %s: %w (run a scan first)", abs, err)
+	}
+	// A WAL database with no -wal file (cleanly closed, no writer) can't be opened
+	// mode=ro where the -shm file can't be created, as on a read-only mount. With
+	// no writer around it is a fixed file, so open it immutable then. A writer
+	// starting meanwhile is seen on the next open: callers should open per use.
+	q := "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)"
+	if _, err := os.Stat(abs + "-wal"); errors.Is(err, os.ErrNotExist) {
+		q = "mode=ro&immutable=1&_pragma=query_only(1)"
+	}
+	u := url.URL{Scheme: "file", Path: abs, RawQuery: q}
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, fmt.Errorf("opening database: %w", err)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("opening database read-only: %w", err)
+	}
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type='table' AND name='nodes'`).Scan(&n); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("reading database: %w", err)
+	}
+	if n == 0 {
+		_ = db.Close()
+		return nil, fmt.Errorf("database %s has no aib schema (run a scan first)", abs)
+	}
 	return &SQLiteStore{db: db}, nil
 }
 
