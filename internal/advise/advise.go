@@ -347,7 +347,7 @@ func ResolveAPIKey(explicit, keyFile string) (string, error) {
 		}
 		keyFile = filepath.Join(home, ".hib", "token")
 	}
-	b, err := os.ReadFile(keyFile) //nolint:gosec // the user's own key file
+	b, err := os.ReadFile(keyFile) // #nosec G304 -- the user's own key file (--key-file or ~/.hib/token)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}

@@ -22,7 +22,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const mcpTokenKey = "AIB_MCP_TOKEN"
+const mcpTokenKey = "AIB_MCP_TOKEN" // #nosec G101 -- name of the variable and file key, not a credential
 
 func defaultMCPTokenFile() string {
 	dir, err := os.UserConfigDir()
@@ -143,7 +143,7 @@ func loadOrCreateMCPToken(path string) (string, error) {
 	if path == "" {
 		return "", fmt.Errorf("no token: set %s or --token-file", mcpTokenKey)
 	}
-	f, err := os.Open(path) //nolint:gosec // path is the user's own flag
+	f, err := os.Open(path) // #nosec G304 -- path from the user's --token-file flag
 	if err == nil {
 		defer f.Close() //nolint:errcheck // read-only
 		sc := bufio.NewScanner(f)
