@@ -2,6 +2,15 @@
 
 All notable changes to AIB are documented here. See [GitHub Releases](https://github.com/matijazezelj/aib/releases) for download links.
 
+## [Unreleased]
+
+### Added
+- `aib mcp`: a read-only MCP server over the asset graph, on stdio or streamable HTTP (`--http`, bearer token), with tools `stats`, `nodes`, `node`, `neighbors`, `impact`, `audit`, `spof`, `cycles`, `orphans`, `certs_expiring`, `drift`. It opens the database read-only for each call and needs nothing writable, so it runs in a sandbox (e.g. as a hib trusted MCP server).
+- `aib advise`: asks an OpenAI-compatible endpoint (by default hib's local router) for prioritised recommendations from a summary of the graph. Node metadata is never sent; `--dry-run` shows the payload.
+
+### Changed
+- `make build` builds with `CGO_ENABLED=0`, giving a static binary.
+
 ## [1.5.0] - 2026-07-28
 
 ### Security

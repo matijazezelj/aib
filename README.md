@@ -202,6 +202,65 @@ server:
 
 Auth applies to `/api/*` routes only. Includes CSP headers, rate limiting (10 req/s), body limits (1 MB), path traversal checks, and scan path allowlisting.
 
+## Agents: MCP and recommendations
+
+### `aib mcp`: the graph for coding agents
+
+`aib mcp` serves a read-only view of the graph over the [Model Context Protocol](https://modelcontextprotocol.io), so a coding agent can look at your infrastructure while it works.
+
+```bash
+aib --db ~/.aib/aib.db scan auto /path/to/infra     # build the graph first (default db: ./data/aib.db)
+aib mcp --db ~/.aib/aib.db                          # stdio, for agents that spawn it
+claude mcp add aib -- aib mcp --db ~/.aib/aib.db    # e.g. Claude Code
+aib mcp --db ~/.aib/aib.db --http 127.0.0.1:8091    # streamable HTTP at /mcp, bearer token required
+```
+
+Tools (all marked `readOnlyHint`): `stats`, `nodes`, `node`, `neighbors`, `impact`, `audit`, `spof`, `cycles`, `orphans`, `certs_expiring`, `drift`. Results are JSON objects with counts and `truncated` before the rows, capped at 48 KB.
+
+- **Read-only, all the way down.** The database is opened `mode=ro` with `query_only`: no migrations, no journal-mode change, no directory creation. It is opened afresh for each call, so a long-running server sees new scans. A WAL database with no writer is opened `immutable`, so it works on a read-only mount (point a sandbox at the database's directory, since `-wal`/`-shm` come and go). With `--db` no config file is read, and Memgraph is never used.
+- **HTTP auth.** The token comes from `$AIB_MCP_TOKEN` or the `AIB_MCP_TOKEN=...` line of `--token-file` (default `~/.config/aib/mcp.env`, created with mode 0600 and a random token if missing). Requests with a non-localhost `Origin` are refused. `--no-auth` is allowed on loopback only.
+- `node` returns a node's metadata (IaC attributes, already redacted by the parsers); the other tools return ids, types and counts.
+
+**With [hib](https://github.com/matijazezelj/hib)**, aib can be a trusted read-only MCP server: hib's daemon calls it on the agent's behalf, guards the results and logs every call. Over HTTP (hib's trusted MCP servers speak streamable HTTP):
+
+```toml
+# ~/.hib/config.toml
+[mcp.aib]
+url = "http://127.0.0.1:8091/mcp"
+token_file = "~/.config/aib/mcp.env"
+token_key = "AIB_MCP_TOKEN"
+read_only = true
+server = "aib"
+tools = ["stats", "nodes", "node", "neighbors", "impact", "audit", "spof", "cycles", "orphans", "certs_expiring", "drift"]
+```
+
+Once your hib release can start MCP servers itself (stdio, inside an OS sandbox with no network, nothing writable and `HOME=/nonexistent`), no server needs to be running:
+
+```toml
+[mcp.aib]
+command = ["aib", "mcp", "--db", "~/.aib/aib.db"]   # argv list, not a shell line; hib expands ~
+read = ["~/.aib"]                                    # the db's folder (-wal/-shm come and go), not the file
+read_only = true
+server = "aib"
+tools = ["stats", "nodes", "node", "neighbors", "impact", "audit", "spof", "cycles", "orphans", "certs_expiring", "drift"]
+```
+
+`aib` must be on the daemon's `PATH` (or give its absolute path), `--db` is required, and the database must exist first.
+
+### `aib advise`: recommendations
+
+```bash
+aib advise                       # ask what to fix first
+aib advise --focus security      # steer it
+aib advise --dry-run             # print exactly what would be sent, send nothing
+```
+
+`aib advise` summarises the graph (counts, audit findings grouped by rule, single points of failure, cycles, orphans, certificates expiring within 30 days, the last scan's drift) and asks a model for prioritised recommendations with concrete IaC changes. Node metadata is never sent.
+
+It talks to any OpenAI-compatible `/chat/completions` endpoint. The default is hib's local router (`http://127.0.0.1:4141/v1`, model `hib/auto`, key from `~/.hib/token`), which redacts secrets, may ask you to approve what leaves the machine, and logs it; the request carries `X-Hib-Client: aib`. Override with `--base-url`, `--model`, `--key-file`, or `AIB_ADVISE_BASE_URL`, `AIB_ADVISE_MODEL`, `AIB_ADVISE_API_KEY`. The default timeout is 10 minutes (`--timeout`), to leave room for an approval; if nobody approves in time, hib answers HTTP 502 and `aib advise` says so.
+
+`hib/auto` treats the review as code work, which in hib's default routes means about three model calls (an answer, a review by the other provider, a revision). For a single cheaper call use `--model hib/chat` or a specific model such as `claude@default/sonnet`.
+
 ## Configuration
 
 Defaults work out of the box. Create `aib.yaml` in the working directory or `~/.aib/` to customize:

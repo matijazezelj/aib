@@ -112,6 +112,8 @@ func main() {
 		app.certsCmd(),
 		app.dbCmd(),
 		app.serveCmd(),
+		app.mcpCmd(),
+		app.adviseCmd(),
 		app.versionCmd(),
 		app.completionCmd(),
 	)
